@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Vacation Word Search · Sopa de Letras</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --deep:#062a3f; --mid:#0a4d68; --aqua:#088395; --teal-ink:#0e3f52;
+    --sun:#ffd23f; --coral:#ff6b35; --mint:#2ec4b6; --red:#ef3e4d; --green:#2ee06e;
+    --paper:#f4fffe;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    min-height:100vh; color:#eafcff; overflow-x:hidden;
+    font-family:'Nunito', 'Segoe UI', system-ui, sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(255,210,63,.25), transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, rgba(46,196,182,.25), transparent 60%),
+      linear-gradient(180deg, var(--deep) 0%, var(--mid) 55%, var(--aqua) 130%);
+    background-attachment:fixed;
+  }
+
+  /* ── Fondo vivo: sol, nubes, olas, extras ─────────────────── */
+  .bg-sun{
+    position:fixed; top:-90px; right:-90px; width:280px; height:280px; z-index:0; pointer-events:none;
+    background:radial-gradient(circle at 40% 40%, #fff3b0, #ffc233 70%);
+    border-radius:50%; box-shadow:0 0 90px 30px rgba(255,200,50,.35);
+  }
+  .bg-sun::before{
+    content:''; position:absolute; inset:-70px; border-radius:50%;
+    background:repeating-conic-gradient(rgba(255,210,63,.28) 0 7deg, transparent 7deg 22deg);
+    -webkit-mask:radial-gradient(circle, transparent 52%, #000 53%);
+            mask:radial-gradient(circle, transparent 52%, #000 53%);
+    animation:spin 40s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .cloud{position:fixed; z-index:0; width:130px; height:38px; background:#fff; border-radius:40px; opacity:.14; pointer-events:none;}
+  .cloud::before,.cloud::after{content:''; position:absolute; background:#fff; border-radius:50%;}
+  .cloud::before{width:55px;height:55px;top:-26px;left:22px;}
+  .cloud::after{width:38px;height:38px;top:-16px;left:66px;}
+  .c1{top:14%; animation:drift 55s linear infinite;}
+  .c2{top:38%; transform:scale(.7); animation:drift 80s linear infinite; animation-delay:-30s;}
+  @keyframes drift{from{left:-180px;}to{left:110%;}}
+  .floater{position:fixed; z-index:0; font-size:30px; opacity:.35; pointer-events:none; filter:drop-shadow(0 4px 6px rgba(0,0,0,.3));}
+  .f1{left:6%; bottom:22%; animation:float 8s ease-in-out infinite alternate;}
+  .f2{right:8%; bottom:34%; animation:float 11s ease-in-out infinite alternate-reverse;}
+  @keyframes float{from{transform:translateY(-12px) rotate(-6deg);}to{transform:translateY(12px) rotate(6deg);}}
+  .wave{position:fixed; bottom:-4px; left:0; width:200%; height:72px; z-index:0; pointer-events:none;}
+  .w1{opacity:.45; animation:wmove 13s linear infinite;}
+  .w2{opacity:.7; height:52px; animation:wmove 8s linear infinite reverse;}
+  @keyframes wmove{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+  /* ── Estructura ───────────────────────────────────────────── */
+  .wrap{max-width:1180px; margin:0 auto; padding:clamp(12px,2.5vw,26px); position:relative; z-index:1;}
+  header.top{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px;}
+  .logo{width:56px;height:56px;border-radius:50%; flex:none;
+    background:radial-gradient(circle at 35% 35%, #fff3b0, #ffc233);
+    box-shadow:0 0 0 5px rgba(255,210,63,.25), 0 0 24px rgba(255,200,50,.5);
+    position:relative; animation:spin 24s linear infinite;}
+  .logo::before{content:''; position:absolute; inset:-9px; border-radius:50%;
+    background:repeating-conic-gradient(rgba(255,210,63,.9) 0 6deg, transparent 6deg 30deg);
+    -webkit-mask:radial-gradient(circle, transparent 62%, #000 63%);
+            mask:radial-gradient(circle, transparent 62%, #000 63%);}
+  h1{font-family:'Lilita One','Arial Black',sans-serif; font-weight:400;
+    font-size:clamp(1.7rem,4.5vw,2.9rem); line-height:.95; letter-spacing:1px; color:#fff;
+    text-shadow:3px 3px 0 rgba(4,26,39,.45);}
+  h1 em{font-style:normal; color:var(--sun);}
+  .sub{font-weight:800; font-size:clamp(.78rem,1.6vw,.95rem); color:#bfeef2; letter-spacing:.4px; margin-top:4px;}
+  .sub b{color:var(--sun);}
+
+  .layout{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(280px,.95fr); gap:20px; align-items:start;}
+  .card{background:var(--paper); color:var(--teal-ink); border:3px solid var(--teal-ink);
+    border-radius:22px; box-shadow:0 10px 0 rgba(3,22,33,.4); padding:clamp(12px,2vw,20px); position:relative;}
+
+  /* ── Tablero ──────────────────────────────────────────────── */
+  .howto{font-size:clamp(.78rem,1.5vw,.9rem); font-weight:700; color:#3b6b7a; margin-bottom:10px; display:flex; gap:8px; align-items:center;}
+  .howto .dot{flex:none; width:10px;height:10px;border-radius:50%; background:var(--green); box-shadow:0 0 0 4px rgba(46,224,110,.25); animation:blink 1.6s infinite;}
+  @keyframes blink{50%{opacity:.35;}}
+  #grid{display:grid; grid-template-columns:repeat(12,1fr); gap:clamp(2px,.6vw,5px);
+    width:min(100%,590px); margin:0 auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;}
+  .cell{aspect-ratio:1; display:grid; place-items:center; background:#fff; border-radius:9px;
+    font-weight:900; color:var(--teal-ink); cursor:pointer;
+    font-size:clamp(11px, min(2.7vmin, 3.2vw), 20px);
+    transition:background .12s, color .12s, transform .12s, box-shadow .12s;
+    animation:cellin .35s both;}
+  @keyframes cellin{from{opacity:0; transform:scale(.4);}}
+  @media(hover:hover){ .cell:not(.found):hover{background:#fff7d6; transform:scale(1.08); box-shadow:0 3px 0 rgba(14,63,82,.25);} }
+  .cell.sel{background:var(--sun); color:#5b3a00; transform:scale(1.08); box-shadow:0 3px 0 rgba(200,140,0,.5);}
+  .cell.found{background:var(--red); color:#fff; box-shadow:inset 0 -3px 0 rgba(120,0,10,.35); cursor:default; animation:pop .3s;}
+  .cell.wrong{background:#ffc9c2; animation:shake .35s;}
+  .cell.hint{animation:hintglow 1.6s ease;}
+  @keyframes pop{50%{transform:scale(1.28);}}
+  @keyframes shake{20%{transform:translateX(-4px);}40%{transform:translateX(4px);}60%{transform:translateX(-3px);}80%{transform:translateX(3px);}}
+  @keyframes hintglow{0%,100%{box-shadow:none;}30%,70%{box-shadow:0 0 0 4px var(--sun), 0 0 18px var(--sun); background:var(--sun); transform:scale(1.15);}}
+
+  /* ── Panel lateral ────────────────────────────────────────── */
+  .panel{display:flex; flex-direction:column; gap:14px;}
+  .statrow{display:flex; gap:12px; align-items:stretch; flex-wrap:wrap;}
+  .timercard{display:flex; align-items:center; gap:10px; padding:10px 14px;}
+  .ring{width:64px; height:64px; flex:none; transform:rotate(-90deg);}
+  .ring circle{fill:none; stroke-width:6; stroke-linecap:round;}
+  .ring .bgc{stroke:#d7efee;}
+  .ring .fgc{stroke:var(--mint); stroke-dasharray:163.36; transition:stroke-dashoffset .25s linear, stroke .4s;}
+  .ring.warn .fgc{stroke:var(--sun);}
+  .ring.danger .fgc{stroke:var(--red);}
+  .ttext{font-family:'Lilita One',sans-serif; font-size:1.7rem; letter-spacing:1px; line-height:1;}
+  .tlabel{font-size:.68rem; font-weight:900; letter-spacing:2px; color:#5b8794;}
+  .ring.danger + .twrap .ttext{color:var(--red); animation:pulse .6s infinite;}
+  @keyframes pulse{50%{transform:scale(1.12);}}
+  .counter{display:flex; flex-direction:column; justify-content:center; padding:10px 16px; min-width:96px;}
+  .counter .num{font-family:'Lilita One',sans-serif; font-size:1.5rem; color:var(--aqua);}
+  .counter .lbl{font-size:.68rem; font-weight:900; letter-spacing:2px; color:#5b8794;}
+
+  .btns{display:flex; gap:10px; flex-wrap:wrap;}
+  .btn{font-family:'Nunito',sans-serif; font-weight:900; font-size:.9rem; letter-spacing:.5px;
+    border:3px solid var(--teal-ink); border-radius:14px; padding:.55em 1em; cursor:pointer;
+    box-shadow:0 5px 0 rgba(3,22,33,.35); transition:transform .12s, box-shadow .12s, filter .2s; color:var(--teal-ink);}
+  .btn:hover{transform:translateY(-2px); box-shadow:0 7px 0 rgba(3,22,33,.35); filter:brightness(1.05);}
+  .btn:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(3,22,33,.35);}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none;}
+  .b-sun{background:var(--sun);} .b-aqua{background:var(--mint); color:#fff;} .b-ghost{background:#fff;}
+  .b-big{background:var(--coral); color:#fff; font-size:1.1rem; padding:.6em 1.6em;}
+
+  .wtitle{font-family:'Lilita One',sans-serif; font-size:1.15rem; letter-spacing:1px; margin-bottom:10px; display:flex; align-items:center; gap:8px;}
+  .wtitle::after{content:''; flex:1; height:4px; border-radius:4px; background:repeating-linear-gradient(90deg,var(--sun) 0 12px, transparent 12px 20px);}
+  #chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{font-weight:900; font-size:.82rem; letter-spacing:.6px; padding:.42em .8em; border-radius:999px;
+    border:2px solid var(--green); color:#0f9d58; background:rgba(46,224,110,.1);
+    display:inline-flex; align-items:center; gap:6px; transition:all .25s;}
+  .chip i{font-style:normal; font-weight:700; font-size:.68rem; color:#6a98a5; letter-spacing:0;}
+  .chip.done{border-color:var(--red); color:var(--red); background:rgba(239,62,77,.1); text-decoration:line-through; animation:chipPop .35s;}
+  .chip.done i{color:#d98a8a;}
+  @keyframes chipPop{40%{transform:scale(1.18);}}
+
+  /* ── Overlays ─────────────────────────────────────────────── */
+  .overlay{position:absolute; inset:0; z-index:5; border-radius:19px; display:grid; place-items:center;
+    background:rgba(6,42,63,.82); backdrop-filter:blur(2px); text-align:center; padding:18px; animation:fadein .3s;}
+  @keyframes fadein{from{opacity:0;}}
+  .overlay.hidden{display:none;}
+  .ov-emoji{font-size:clamp(2.6rem,7vw,4rem); animation:bounce 1.2s infinite alternate;}
+  @keyframes bounce{to{transform:translateY(-10px);}}
+  .ov-title{font-family:'Lilita One',sans-serif; color:#fff; font-size:clamp(1.5rem,4vw,2.4rem); letter-spacing:1px; margin:8px 0; text-shadow:3px 3px 0 rgba(0,0,0,.3);}
+  .ov-title em{font-style:normal; color:var(--sun);}
+  .ov-text{color:#cfeef4; font-weight:700; font-size:clamp(.85rem,1.8vw,1rem); max-width:420px; margin:0 auto 16px; line-height:1.5;}
+  .ov-text b{color:var(--sun);}
+  .ov-list{display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:440px; margin:0 auto 16px;}
+  .ov-list span{font-size:.72rem; font-weight:900; padding:.3em .7em; border-radius:999px; border:2px solid;}
+  .ov-list .ok{color:#7dffb0; border-color:#7dffb0;}
+  .ov-list .no{color:#ff9d9d; border-color:#ff9d9d; text-decoration:line-through;}
+
+  #confetti{position:fixed; inset:0; z-index:50; pointer-events:none; overflow:hidden;}
+  .conf{position:absolute; top:-20px; width:10px; height:16px; border-radius:2px; opacity:.95;
+    animation:fall var(--dur) linear var(--del) forwards;}
+  @keyframes fall{to{transform:translateY(110vh) rotate(var(--rot));}}
+
+  footer{margin-top:22px; text-align:center; font-size:.75rem; font-weight:700; color:#9fd8de; letter-spacing:.5px;}
+
+  @media(max-width:920px){
+    .layout{grid-template-columns:1fr;}
+    .panel{order:2;}
+    .chip i{display:none;}
+    .floater{display:none;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-sun"></div>
+<div class="cloud c1"></div><div class="cloud c2"></div>
+<span class="floater f1">⛱️</span><span class="floater f2">✈️</span>
+<svg class="wave w1" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0,25 C150,50 350,0 600,25 C850,50 1050,0 1200,25 L1200,60 L0,60 Z" fill="#2ec4b6"/></svg>
+<svg class="wave w2" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0,30 C200,5 400,55 600,30 C800,5 1000,55 1200,30 L1200,60 L0,60 Z" fill="#0a4d68"/></svg>
+<div id="confetti"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>VACATION <em>WORD SEARCH</em></h1>
+      <div class="sub">🌴 Sopa de letras · Vocabulario de vacaciones · <b>Nivel intermedio</b> · ⏱ 5:00</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- TABLERO -->
+    <section class="card" id="boardCard">
+      <p class="howto"><span class="dot"></span> Arrastra desde la primera letra hasta la última en línea recta (→ ↓ ↘ y al revés). Toca el tablero para empezar el reloj.</p>
+      <div id="grid" role="grid" aria-label="Sopa de letras"></div>
+
+      <div class="overlay" id="startOverlay">
+        <div>
+          <div class="ov-emoji">🏖️</div>
+          <div class="ov-title">¿LIST@ PARA EL <em>RETO</em>?</div>
+          <p class="ov-text">Encuentra las <b>15 palabras</b> de vacaciones escondidas en la sopa de letras antes de que se agoten los <b>5 minutos</b>. Puedes buscar en horizontal, vertical, diagonal… ¡y al revés!</p>
+          <button class="btn b-big" id="btnStart">¡A JUGAR! ▶</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="endOverlay">
+        <div id="endContent"></div>
+      </div>
+    </section>
+
+    <!-- PANEL -->
+    <aside class="panel">
+      <div class="card statrow">
+        <div class="timercard" style="border:none;box-shadow:none;background:none;padding:0;">
+          <svg class="ring" id="ring" viewBox="0 0 64 64">
+            <circle class="bgc" cx="32" cy="32" r="26"/>
+            <circle class="fgc" id="ringFg" cx="32" cy="32" r="26" stroke-dashoffset="0"/>
+          </svg>
+          <div class="twrap">
+            <div class="ttext" id="timeText">5:00</div>
+            <div class="tlabel">TIEMPO</div>
+          </div>
+        </div>
+        <div class="counter">
+          <div class="num" id="foundText">0/15</div>
+          <div class="lbl">ENCONTRADAS</div>
+        </div>
+        <div class="counter">
+          <div class="num" id="triesText">0</div>
+          <div class="lbl">INTENTOS</div>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="btn b-aqua" id="btnHint">💡 Pista (<span id="hintCount">3</span>)</button>
+        <button class="btn b-sun" id="btnRestart">🔄 Nueva</button>
+        <button class="btn b-ghost" id="btnMute" aria-label="Silenciar">🔊</button>
+      </div>
+
+      <div class="card">
+        <div class="wtitle">🧳 FIND THE WORDS</div>
+        <div id="chips"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>Hecho con ❤️ para la clase de inglés · Vocabulary: <b>Vacation</b> · Good luck! 🍀</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const SIZE = 12, TOTAL_TIME = 300, MAX_HINTS = 3;
+  const WORDS = [
+    ['BEACH','playa'], ['SUITCASE','maleta'], ['PASSPORT','pasaporte'],
+    ['AIRPORT','aeropuerto'], ['SUNGLASSES','gafas de sol'], ['SUNSCREEN','protector solar'],
+    ['ISLAND','isla'], ['LUGGAGE','equipaje'], ['TICKET','billete'],
+    ['JOURNEY','viaje'], ['TOURIST','turista'], ['CAMPING','camping'],
+    ['CRUISE','crucero'], ['PICNIC','picnic'], ['HIKING','senderismo']
+  ];
+  const LETTERS_POOL = 'AAEEIIOOUBCDGHLMNPRSTY';
+  const DIRS = [[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+
+  const $ = id => document.getElementById(id);
+  const gridEl=$('grid'), chipsEl=$('chips'), timeText=$('timeText'), ringEl=$('ring'), ringFg=$('ringFg');
+  const CIRC = 2*Math.PI*26;
+
+  let grid=[], placed={}, cells=[], letters=[];
+  let foundSet=new Set(), selStart=null, selPath=[], locked=true, started=false;
+  let remaining=TOTAL_TIME, timerId=null, hints=MAX_HINTS, tries=0, muted=false;
+
+  /* ── Audio (WebAudio, sin archivos) ── */
+  let AC=null;
+  function tone(f,delay,dur,type,g){
+    if(muted) return;
+    try{
+      AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+      if(AC.state==='suspended') AC.resume();
+      const o=AC.createOscillator(), v=AC.createGain(), t=AC.currentTime+delay;
+      o.type=type||'sine'; o.frequency.value=f;
+      v.gain.setValueAtTime(0,t);
+      v.gain.linearRampToValueAtTime(g||.15,t+.015);
+      v.gain.exponentialRampToValueAtTime(.001,t+dur);
+      o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t+dur+.05);
+    }catch(e){}
+  }
+  const sfxFind=()=>{tone(660,0,.12,'triangle',.2); tone(880,.1,.18,'triangle',.2);};
+  const sfxBad =()=>tone(130,0,.22,'sawtooth',.12);
+  const sfxHint=()=>tone(1200,0,.1,'sine',.12);
+  const sfxWin =()=>[523,659,784,1046].forEach((f,i)=>tone(f,i*.12,.25,'triangle',.2));
+  const sfxLose=()=>[330,262,196].forEach((f,i)=>tone(f,i*.18,.3,'sine',.18));
+
+  /* ── Generación del tablero ── */
+  function fits(g,w,r0,c0,dr,dc){
+    for(let i=0;i<w.length;i++){
+      const ch=g[r0+dr*i][c0+dc*i];
+      if(ch!==null && ch!==w[i]) return false;
+    }
+    return true;
+  }
+  function placeWord(g,w,pl){
+    for(let t=0;t<500;t++){
+      const d=DIRS[(Math.random()*8)|0], dr=d[0], dc=d[1];
+      const r0=(Math.random()*SIZE)|0, c0=(Math.random()*SIZE)|0;
+      const r1=r0+dr*(w.length-1), c1=c0+dc*(w.length-1);
+      if(r1<0||r1>=SIZE||c1<0||c1>=SIZE) continue;
+      if(!fits(g,w,r0,c0,dr,dc)) continue;
+      const cs=[];
+      for(let i=0;i<w.length;i++){const r=r0+dr*i,c=c0+dc*i; g[r][c]=w[i]; cs.push(r*SIZE+c);}
+      pl[w]=cs; return true;
+    }
+    return false;
+  }
+  function generate(){
+    for(let a=0;a<80;a++){
+      const g=Array.from({length:SIZE},()=>Array(SIZE).fill(null)), pl={};
+      const order=WORDS.map(x=>x[0]).sort((x,y)=>y.length-x.length);
+      if(order.every(w=>placeWord(g,w,pl))){
+        grid=g; placed=pl;
+        for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++)
+          if(g[r][c]===null) g[r][c]=LETTERS_POOL[(Math.random()*LETTERS_POOL.length)|0];
+        return;
+      }
+    }
+  }
+
+  /* ── Render ── */
+  function render(){
+    gridEl.innerHTML=''; cells=[]; letters=[];
+    for(let i=0;i<SIZE*SIZE;i++){
+      const d=document.createElement('div');
+      d.className='cell'; d.dataset.i=i;
+      d.textContent=grid[(i/SIZE)|0][i%SIZE];
+      d.style.animationDelay=(i*5)+'ms';
+      gridEl.appendChild(d); cells.push(d); letters.push(d.textContent);
+    }
+    chipsEl.innerHTML='';
+    WORDS.forEach(([w,es])=>{
+      const s=document.createElement('span');
+      s.className='chip'; s.dataset.word=w;
+      s.innerHTML='⛱️ '+w+' <i>'+es+'</i>';
+      chipsEl.appendChild(s);
+    });
+  }
+
+  /* ── Selección (mouse + táctil, con snap a 8 direcciones) ── */
+  const idx = cell => +cell.dataset.i;
+  function calcPath(a,b){
+    const r0=(a/SIZE)|0, c0=a%SIZE, r1=(b/SIZE)|0, c1=b%SIZE;
+    const dr=r1-r0, dc=c1-c0;
+    if(dr===0&&dc===0) return [a];
+    const oct=Math.round(Math.atan2(dr,dc)/(Math.PI/4));
+    const d=DIRS[((oct%8)+8)%8], sr=d[0], sc=d[1];
+    const len=Math.max(Math.abs(dr),Math.abs(dc));
+    const path=[];
+    for(let i=0;i<len;i++){
+      const r=r0+sr*i, c=c0+sc*i;
+      if(r<0||r>=SIZE||c<0||c>=SIZE) break;
+      path.push(r*SIZE+c);
+    }
+    return path.length?path:null;
+  }
+  function paintSel(){
+    cells.forEach(c=>c.classList.remove('sel'));
+    selPath.forEach(i=>{ if(!cells[i].classList.contains('found')) cells[i].classList.add('sel'); });
+  }
+  function clearSel(){ cells.forEach(c=>c.classList.remove('sel')); }
+
+  gridEl.addEventListener('pointerdown', e=>{
+    if(locked) return;
+    ensureStarted();
+    const cell=e.target.closest('.cell'); if(!cell) return;
+    e.preventDefault();
+    try{gridEl.setPointerCapture(e.pointerId);}catch(err){}
+    selStart=idx(cell); selPath=[selStart]; paintSel();
+  });
+  gridEl.addEventListener('pointermove', e=>{
+    if(selStart===null) return;
+    e.preventDefault();
+    const el=document.elementFromPoint(e.clientX,e.clientY);
+    const cell=el && el.closest ? el.closest('.cell') : null;
+    if(!cell) return;
+    const p=calcPath(selStart, idx(cell));
+    if(p){ selPath=p; paintSel(); }
+  });
+  gridEl.addEventListener('pointerup', endSelect);
+  gridEl.addEventListener('pointercancel', endSelect);
+  gridEl.addEventListener('touchmove', e=>e.preventDefault(), {passive:false});
+  gridEl.addEventListener('contextmenu', e=>e.preventDefault());
+
+  function endSelect(){
+    if(selStart===null) return;
+    const path=selPath; selStart=null; selPath=[]; clearSel();
+    if(path.length<2) return;
+    const str=path.map(i=>letters[i]).join('');
+    const rev=str.split('').reverse().join('');
+    const hit=WORDS.find(([w])=>!foundSet.has(w)&&(w===str||w===rev));
+    tries++; $('triesText').textContent=tries;
+    if(hit) foundWord(hit[0],path);
+    else { path.forEach(i=>cells[i].classList.add('wrong')); sfxBad();
+           setTimeout(()=>path.forEach(i=>cells[i].classList.remove('wrong')),380); }
+  }
+
+  function foundWord(w,path){
+    foundSet.add(w);
+    path.forEach((i,k)=>setTimeout(()=>cells[i].classList.add('found'),k*28));
+    const chip=chipsEl.querySelector('.chip[data-word="'+w+'"]');
+    if(chip) chip.classList.add('done');
+    $('foundText').textContent=foundSet.size+'/'+WORDS.length;
+    sfxFind();
+    if(foundSet.size===WORDS.length) setTimeout(win,600);
+  }
+
+  /* ── Reloj ── */
+  function ensureStarted(){
+    if(started||locked) return;
+    started=true;
+    timerId=setInterval(()=>{
+      remaining-=.25; updateTimer();
+      if(remaining<=0){ remaining=0; updateTimer(); gameOver(); }
+    },250);
+  }
+  function updateTimer(){
+    const m=(remaining/60)|0, s=Math.ceil(remaining%60)%60===0&&remaining>0?0:Math.floor(remaining%60);
+    const mm=(remaining/60)|0, ss=Math.ceil(remaining)%60;
+    const total=Math.ceil(remaining);
+    timeText.textContent=((total/60)|0)+':'+String(total%60).padStart(2,'0');
+    ringFg.style.strokeDashoffset=CIRC*(1-remaining/TOTAL_TIME);
+    ringEl.classList.toggle('warn', remaining<=120&&remaining>45);
+    ringEl.classList.toggle('danger', remaining<=45);
+  }
+
+  /* ── Fin de partida ── */
+  function stopClock(){ clearInterval(timerId); timerId=null; }
+  function win(){
+    if(locked) return; locked=true; stopClock(); sfxWin(); confetti();
+    const used=TOTAL_TIME-remaining;
+    $('endContent').innerHTML =
+      '<div class="ov-emoji">🏆</div>'+
+      '<div class="ov-title">¡<em>COMPLETED</em>! ¡GANASTE!</div>'+
+      '<p class="ov-text">Encontraste las <b>15 palabras</b> en <b>'+((used/60)|0)+':'+String(Math.ceil(used)%60).padStart(2,'0')+'</b> con '+tries+' intentos. 🌟 Amazing!</p>'+
+      '<button class="btn b-big" onclick="window.__restart()">JUGAR OTRA VEZ 🔄</button>';
+    $('endOverlay').classList.remove('hidden');
+  }
+  function gameOver(){
+    if(locked&&!started) return; locked=true; stopClock(); sfxLose();
+    const list=WORDS.map(([w])=>'<span class="'+(foundSet.has(w)?'ok':'no')+'">'+w+'</span>').join('');
+    $('endContent').innerHTML =
+      '<div class="ov-emoji">⏰</div>'+
+      '<div class="ov-title">¡<em>TIME\'S UP</em>! Se acabó el tiempo</div>'+
+      '<p class="ov-text">Encontraste <b>'+foundSet.size+' de '+WORDS.length+'</b> palabras. ¡Casi! Try again 💪</p>'+
+      '<div class="ov-list">'+list+'</div>'+
+      '<button class="btn b-big" onclick="window.__restart()">REINTENTAR 🔄</button>';
+    $('endOverlay').classList.remove('hidden');
+  }
+  function confetti(){
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box=$('confetti'), colors=['#ffd23f','#ff6b35','#2ec4b6','#ef476f','#ffffff','#2ee06e'];
+    for(let i=0;i<90;i++){
+      const p=document.createElement('span'); p.className='conf';
+      p.style.left=Math.random()*100+'%';
+      p.style.background=colors[(Math.random()*colors.length)|0];
+      p.style.setProperty('--dur',(2.2+Math.random()*1.8)+'s');
+      p.style.setProperty('--del',(Math.random()*.6)+'s');
+      p.style.setProperty('--rot',(Math.random()*720-360)+'deg');
+      p.style.width=(6+Math.random()*7)+'px'; p.style.height=(10+Math.random()*9)+'px';
+      box.appendChild(p);
+    }
+    setTimeout(()=>box.innerHTML='',4500);
+  }
+
+  /* ── Botones ── */
+  $('btnHint').addEventListener('click',()=>{
+    if(locked||hints<=0||foundSet.size===WORDS.length) return;
+    ensureStarted();
+    const unf=WORDS.filter(([w])=>!foundSet.has(w));
+    const w=unf[(Math.random()*unf.length)|0][0];
+    const i=placed[w][0];
+    cells[i].classList.add('hint'); sfxHint();
+    setTimeout(()=>cells[i].classList.remove('hint'),1650);
+    hints--; $('hintCount').textContent=hints;
+    if(hints===0) $('btnHint').disabled=true;
+  });
+  $('btnMute').addEventListener('click',()=>{
+    muted=!muted; $('btnMute').textContent=muted?'🔇':'🔊';
+  });
+  $('btnRestart').addEventListener('click',()=>window.__restart());
+  $('btnStart').addEventListener('click',()=>{
+    $('startOverlay').classList.add('hidden');
+    try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  });
+
+  window.__restart=function(){
+    stopClock();
+    foundSet.clear(); selStart=null; selPath=[]; locked=false; started=false;
+    remaining=TOTAL_TIME; hints=MAX_HINTS; tries=0;
+    $('hintCount').textContent=hints; $('btnHint').disabled=false;
+    $('foundText').textContent='0/'+WORDS.length; $('triesText').textContent='0';
+    $('endOverlay').classList.add('hidden'); $('confetti').innerHTML='';
+    ringEl.classList.remove('warn','danger');
+    generate(); render(); updateTimer();
+  };
+
+  /* ── Init ── */
+  generate(); render(); updateTimer();
+})();
+</script>
+</body>
+</html>
